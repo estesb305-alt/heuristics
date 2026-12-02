@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brute Force: Reasonable vs. Unreasonable Time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E8EDF2; --ink:#18212E; --muted:#4A5868; --card:#FFFFFF; --line:#C9D3DD; --focus:#1F6FEB;
+  --ok:#1A7F37;
+  --lock-bg:#111B36; --lock-panel:#1A2850; --lock-line:#30447A; --lock-ink:#EAF0FF; --lock-muted:#B3C1E0; --amber:#FFB547; --cyan:#7FD8FF;
+  --map-bg:#F1F3F4; --map-ink:#202124; --map-muted:#5F6368; --map-card:#FFFFFF; --map-line:#DADCE0;
+  --font-head:'Space Grotesk','Segoe UI',Arial,sans-serif;
+  --font-body:'Atkinson Hyperlegible','Segoe UI',Verdana,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#141A24; --ink:#E8EDF4; --muted:#A8B4C4; --card:#1D2532; --line:#334155; --focus:#7AB7FF; --ok:#4ADE80; color-scheme:dark; }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:1.05rem;line-height:1.55}
+body[data-screen="lock"],body[data-screen="pw"]{background:var(--lock-bg);color:var(--lock-ink)}
+body[data-screen="route"]{background:var(--map-bg);color:var(--map-ink);color-scheme:light}
+h1,h2,h3{font-family:var(--font-head);line-height:1.15;margin:0 0 .4em}
+p{margin:0 0 .8em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 18px 32px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.theme-lock :focus-visible{outline-color:var(--cyan)}
+.theme-route :focus-visible{outline-color:#1F6FEB}
+[tabindex="-1"]:focus{outline:none}
+[hidden]{display:none !important}
+
+/* Buttons */
+.btn{font:700 1rem var(--font-body);min-height:48px;padding:10px 18px;border-radius:10px;border:2px solid transparent;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{min-height:44px;padding:8px 12px;font-size:.95rem}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.btn-back{font:700 .95rem var(--font-body);background:none;border:2px solid currentColor;color:inherit;border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
+.screen-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.pill{font-size:.9rem;font-weight:700;padding:4px 12px;border-radius:999px}
+.mission-title{font-size:clamp(2rem,5vw,3rem)}
+
+/* Home */
+.hero{display:grid;grid-template-columns:1fr;gap:20px;margin:12px 0 30px}
+@media (min-width:820px){.hero{grid-template-columns:1fr 1.1fr;align-items:end}}
+.hero h1{font-size:clamp(3rem,9vw,5.6rem);letter-spacing:-.03em;margin:0}
+.hero .sub{font-family:var(--font-head);font-size:clamp(1.15rem,2.6vw,1.5rem);color:var(--muted);margin:.2em 0 .8em}
+.hero .lede{max-width:34ch}
+.growth{border-left:4px solid var(--ink);padding:4px 0 4px 18px}
+.growth div{display:grid;grid-template-columns:5.5rem 1fr;gap:10px;align-items:baseline;padding:6px 0}
+.growth span{color:var(--muted);font-size:.95rem}
+.growth b{font-family:var(--font-head);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.1}
+.growth div:nth-child(1) b{font-size:1.3rem}
+.growth div:nth-child(2) b{font-size:1.8rem}
+.growth div:nth-child(3) b{font-size:clamp(1.4rem,3.6vw,2.4rem)}
+.growth p{font-size:.95rem;color:var(--muted);margin:8px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;border-radius:16px;padding:22px;min-height:200px;cursor:pointer;font:inherit;border:2px solid transparent}
+.tile h2{font-size:1.6rem;margin:0}
+.tile p{margin:0}
+.tile .status{margin-top:auto;font-weight:700;padding-top:12px}
+.tile:hover{transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.tile:hover{transform:none}}
+.tile-lock{background:var(--lock-bg);color:var(--lock-ink);border-color:var(--lock-line)}
+.tile-lock .code{font-family:var(--font-mono);color:var(--amber);font-size:1.6rem;letter-spacing:.3em}
+.tile-pw{background:#2A1D4E;color:#F1ECFF;border-color:#4A3A80}
+.tile-pw .code{font-family:var(--font-mono);color:#C9B6FF;font-size:1.5rem;letter-spacing:.15em}
+.tile-route{background-color:#E3E6EA;color:var(--map-ink);border-color:var(--map-line);
+  background-image:linear-gradient(#fff 3px,transparent 3px),linear-gradient(90deg,#fff 3px,transparent 3px);background-size:34px 34px}
+.tile-route .dots{font-size:1.4rem;letter-spacing:.2em}
+.done-mark{color:var(--ok)}
+.tile-lock .done-mark,.tile-pw .done-mark{color:#7CE0A0}
+.tile-route .done-mark{color:#146C2E}
+.home-progress{margin:24px 0 0;color:var(--muted)}
+
+/* Lock theme (Lock Cracker + Password Builder) */
+.theme-lock .mission-sub{color:var(--lock-muted);max-width:60ch}
+.theme-lock .pill{background:var(--lock-panel);border:1px solid var(--lock-line)}
+.lock-grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:880px){.lock-grid{grid-template-columns:1.05fr 1fr}}
+.theme-lock .panel{background:var(--lock-panel);border:1px solid var(--lock-line);border-radius:14px;padding:18px}
+.theme-lock h3{font-size:1.15rem;color:var(--cyan)}
+.seg{border:0;padding:0;margin:0 0 16px}
+.seg legend{font-weight:700;margin-bottom:8px}
+.seg-opts{display:flex;flex-wrap:wrap;gap:8px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label span{display:inline-block;padding:10px 14px;border-radius:10px;border:2px solid var(--lock-line);cursor:pointer;font-weight:700;min-height:44px}
+.seg input:checked + span{background:var(--amber);color:#1B1300;border-color:var(--amber)}
+.seg input:focus-visible + span{outline:3px solid var(--cyan);outline-offset:3px}
+.seg input:disabled + span{opacity:.5;cursor:not-allowed}
+.slider-label{display:block;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--amber);height:32px}
+.formula{font-family:var(--font-head);font-size:1.25rem;margin:10px 0 14px;overflow-wrap:anywhere}
+.formula .exact{display:block;font-family:var(--font-body);font-size:.9rem;color:var(--lock-muted);margin-top:4px}
+.reels{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.reel{width:2.3rem;height:3rem;display:grid;place-items:center;background:#0B1430;border:2px solid var(--lock-line);border-radius:8px;font:700 1.45rem var(--font-mono);color:var(--amber)}
+.reels.cracked .reel{border-color:#7CE0A0;color:#7CE0A0}
+.meter{height:10px;border-radius:99px;background:#0B1430;border:1px solid var(--lock-line);overflow:hidden}
+.meter div{height:100%;width:0;background:var(--cyan)}
+.lock-stats{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:8px;color:var(--lock-muted);font-variant-numeric:tabular-nums}
+.lock-stats strong{color:var(--lock-ink)}
+.theme-lock .btn.primary{background:var(--amber);color:#1B1300}
+.theme-lock .btn.ghost{background:transparent;color:var(--lock-ink);border-color:var(--lock-line)}
+.theme-lock .result{min-height:1.5em}
+.theme-lock .result strong{color:var(--amber)}
+.estimate{background:#0B1430;border-radius:10px;padding:12px 14px;margin:8px 0 18px}
+.estimate strong{display:block;font-family:var(--font-head);font-size:1.3rem;color:var(--amber)}
+#lockChart{width:100%;display:block}
+.chart-cap{color:var(--lock-muted);font-size:.95rem;margin-top:8px}
+
+/* Password Builder */
+.pw-warn{background:#0B1430;border-left:4px solid var(--amber);border-radius:8px;padding:10px 14px;max-width:70ch}
+.pw-row{display:flex;gap:8px;margin:6px 0 12px}
+.pw-input{flex:1;min-width:0;font:700 1.3rem var(--font-mono);padding:12px 14px;border-radius:10px;border:2px solid var(--lock-line);background:#0B1430;color:var(--amber);min-height:52px}
+.strength{height:12px;border-radius:99px;background:#0B1430;border:1px solid var(--lock-line);overflow:hidden}
+.strength div{height:100%;width:0;transition:width .25s}
+@media (prefers-reduced-motion:reduce){.strength div{transition:none}}
+.strength-label{margin:8px 0 12px}
+.reqs{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px}
+.reqs li{display:flex;gap:10px;align-items:center;color:var(--lock-muted)}
+.reqs li.ok{color:var(--lock-ink)}
+.ri{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:#3A1E2A;color:#FF8A8A;flex:none}
+.reqs li.ok .ri{background:#123B2A;color:#7CE0A0}
+.goal{padding:12px 14px;border-radius:10px;border:2px dashed var(--lock-line)}
+.goal.met{border:2px solid #7CE0A0;background:#123B2A}
+.pw-alert{background:#3A1E2A;border-left:4px solid #FF8A8A;border-radius:8px;padding:10px 12px}
+.pw-tip{color:var(--lock-muted)}
+.theme-pw .stack{margin-top:16px}
+.muted-lock{color:var(--lock-muted);margin-bottom:8px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.pw-choice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;border-radius:12px;border:2px solid var(--lock-line);background:#0B1430;color:var(--lock-ink);cursor:pointer;min-height:84px;font:inherit}
+.pw-choice:hover:not(:disabled){border-color:var(--amber)}
+.pw-choice:disabled{cursor:default}
+.pw-str{font:700 1.3rem var(--font-mono);color:var(--amber);overflow-wrap:anywhere}
+.pw-t{color:var(--lock-muted);font-size:.95rem}
+.pw-choice.win{border-color:#7CE0A0}
+.pw-choice.win .pw-t{color:#7CE0A0;font-weight:700}
+.pw-choice.lose{opacity:.75}
+.round-fb{margin-top:12px;padding:12px 14px;border-radius:10px;background:#0B1430}
+
+/* Route Planner (map app look) */
+.theme-route .mission-sub{color:var(--map-muted);max-width:60ch}
+.theme-route .pill{background:var(--map-card);border:1px solid var(--map-line)}
+.route-grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:880px){.route-grid{grid-template-columns:2fr 1fr}}
+.theme-route .panel{background:var(--map-card);border:1px solid var(--map-line);border-radius:14px;padding:18px;box-shadow:0 1px 2px rgba(60,64,67,.15)}
+.theme-route h3{font-size:1.15rem}
+.map-wrap{border-radius:14px;overflow:hidden;border:1px solid #DADCE0;box-shadow:0 1px 3px rgba(60,64,67,.25);background:#E8EAED;min-height:120px}
+#map{width:100%;display:block;cursor:pointer;touch-action:manipulation}
+.map-status{margin:10px 0 0;color:var(--map-muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px;font-size:.95rem}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{display:inline-block;width:34px;height:0;border-top:6px solid #3B7BEA}
+.sw.dash{border-top:4px dashed #4A4F55}
+.sw.user{border-top:6px solid #A855F7}
+.count-box{font-family:var(--font-head);font-size:1.15rem;margin-bottom:6px}
+.count-box .big{font-size:2rem;display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.formula-note{display:block;font-family:var(--font-body);font-size:.95rem}
+.theme-route .muted{color:var(--map-muted)}
+.theme-route .btn.primary{background:#1A56C4;color:#fff}
+.theme-route .btn.teal{background:#3C4043;color:#fff}
+.theme-route .btn.ghost{background:#fff;color:var(--map-ink);border-color:var(--map-line)}
+.lock-note{margin:-4px 0 10px}
+.refuse{background:#FEF7E0;border:2px solid #F9AB00;border-radius:12px;padding:14px;margin-top:12px;color:var(--map-ink)}
+.refuse table{width:100%;border-collapse:collapse;margin:8px 0 10px;font-size:.95rem}
+.table-scroll{overflow-x:auto}
+.refuse th,.refuse td{text-align:left;padding:6px 8px;border-bottom:1px solid #F6D98A}
+.refuse td{font-variant-numeric:tabular-nums}
+.results-h{margin-top:14px}
+.cmp-row{display:grid;grid-template-columns:40px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--map-line)}
+.cmp-row:first-child{border-top:0}
+.cmp-row .sw{margin-top:12px}
+.cmp-time{font-family:var(--font-head);font-size:1.25rem;font-weight:700;color:#137333}
+.cmp-sum{background:#E8F0FE;border-radius:10px;padding:10px 12px;margin-top:8px}
+.cmp-sum p{margin:0 0 6px}
+.cmp-sum p:last-child{margin:0}
+.dir-card{margin-top:16px;border-top:1px solid #DADCE0;padding-top:14px}
+.dir-title{font-weight:700;margin:0 0 2px}
+.eta{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.eta-time{font:700 2.1rem var(--font-head);color:#137333}
+.dirs{list-style:none;padding:0;margin:10px 0 0}
+.dirs li{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #EEF0F2}
+.dleg small{display:block;color:var(--map-muted);font-size:.85rem}
+.dmin{font-weight:700;font-variant-numeric:tabular-nums}
+.dbadge{width:26px;height:26px;border-radius:50%;background:#D93025;display:grid;place-items:center;color:#fff;font-weight:700;font-size:.85rem;line-height:1}
+.dbadge.w{background:#137333}
+.view-toggle{display:inline-flex;border:1px solid #DADCE0;border-radius:999px;padding:3px;gap:3px;background:#fff}
+.vt{font:700 .95rem var(--font-body);border:0;background:transparent;color:var(--map-ink);padding:8px 14px;border-radius:999px;cursor:pointer;min-height:40px}
+.vt[aria-pressed="true"]{background:#E8F0FE;color:#1A56C4}
+.vt:disabled{opacity:.5;cursor:not-allowed}
+.dir-card .view-toggle{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));width:100%;border-radius:14px;margin-bottom:10px}
+.dir-card .vt{border-radius:10px;padding:8px 6px;font-size:.9rem;line-height:1.2;text-align:center}
+.mode-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.linkish{background:none;border:0;color:#1A56C4;font:700 .95rem var(--font-body);text-decoration:underline;cursor:pointer;min-height:44px;padding:0 4px}
+.plan-card{background:#F3E8FF;border:2px solid #C084FC;border-radius:12px;padding:14px;margin:10px 0}
+.plan-card p{margin:0 0 8px}
+.plan-h{font-weight:700}
+.plan-order{font-family:var(--font-mono);font-size:.95rem;overflow-wrap:anywhere}
+.user-time{color:#7E22CE !important}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:700 1rem var(--font-body);padding:8px 14px;min-height:44px;border-radius:999px;border:2px solid #A855F7;background:#fff;color:#5B1F9E;cursor:pointer}
+.chip:hover:not(:disabled){background:#A855F7;color:#fff}
+.chip:disabled{opacity:.5;cursor:not-allowed}
+
+/* Heuristic intro */
+.intro-card{margin-bottom:16px}
+.intro-h{font-size:1.5rem}
+.intro-h2{font-size:1.15rem;margin-top:18px}
+.intro-lede{font-size:1.15rem;max-width:70ch}
+.ex-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
+.ex{background:#F1F3F4;border-radius:12px;padding:14px}
+.ex p{margin:4px 0 0;font-size:.95rem;color:var(--map-muted)}
+.ex-ic{display:block;font-size:1.6rem;margin-bottom:4px}
+.intro-q{border:2px solid #DADCE0;border-radius:12px;padding:14px;margin:16px 0}
+.iq-opts{display:grid;gap:8px}
+.iq{text-align:left;font:1rem var(--font-body);padding:12px 14px;border-radius:10px;border:2px solid #DADCE0;background:#fff;color:var(--map-ink);cursor:pointer;min-height:48px}
+.iq:hover{border-color:#1A56C4}
+.iq.picked-right{border-color:#137333;background:#E6F4EA}
+.iq.picked-wrong{border-color:#C5221F;background:#FCE8E6}
+.iq-fb{margin:10px 0 0;min-height:1.2em}
+.intro-mission{margin:0}
+.intro-steps{margin:4px 0 0;padding-left:1.4em}
+
+/* Mission complete banner */
+.complete{margin-top:18px;padding:16px;border-radius:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-weight:700}
+.theme-lock .complete{background:#123B2A;border:2px solid #7CE0A0}
+.theme-route .complete{background:#DDF4E4;border:2px solid #146C2E}
+
+footer{text-align:center;font-size:.9rem;padding:18px;opacity:.85}
+@media (max-width:520px){.wrap{padding:16px 12px 24px}.reel{width:2rem;height:2.7rem;font-size:1.25rem}}
+</style>
+</head>
+<body data-screen="home">
+<main>
+
+<!-- HOME -->
+<section id="home" class="screen">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1 tabindex="-1">Brute force</h1>
+        <p class="sub">Reasonable vs. unreasonable time</p>
+        <p class="lede">Some algorithms finish in a blink. Others would outlast the universe. Run the missions to find out why, and what it means for your passwords.</p>
+      </div>
+      <div class="growth" aria-label="Number of possible delivery routes as places are added">
+        <div><span>5 places</span><b>12 routes</b></div>
+        <div><span>10 places</span><b>181,440 routes</b></div>
+        <div><span>20 places</span><b>60,822,550,204,416,000 routes</b></div>
+        <p>Same problem. Just a few more stops.</p>
+      </div>
+    </div>
+    <div class="tiles">
+      <button class="tile tile-lock" data-go="lock">
+        <span class="code" aria-hidden="true">• • • •</span>
+        <h2>Lock Cracker</h2>
+        <p>How long would it take to guess every possible password?</p>
+        <span class="status" id="tileLock">Not started</span>
+      </button>
+      <button class="tile tile-pw" data-go="pw">
+        <span class="code" aria-hidden="true">Aa1#</span>
+        <h2>Password Builder</h2>
+        <p>Why do websites make you use long passwords with symbols? Build one and find out.</p>
+        <span class="status" id="tilePw">Not started</span>
+      </button>
+      <button class="tile tile-route" data-go="route">
+        <span class="dots" aria-hidden="true">📍 📍 📍</span>
+        <h2>Route Planner</h2>
+        <p>Plan a delivery trip on a city map. Find the fastest route, or settle for a good one.</p>
+        <span class="status" id="tileRoute">Not started</span>
+      </button>
+    </div>
+    <p class="home-progress" id="homeProgress">0 of 3 complete. Do the missions in any order.</p>
+  </div>
+</section>
+
+<!-- LOCK CRACKER -->
+<section id="lock" class="screen theme-lock" hidden>
+  <div class="wrap">
+    <div class="screen-nav">
+      <button class="btn-back" data-go="home">Back to missions</button>
+      <span class="pill" id="lockPill">In progress</span>
+    </div>
+    <h2 class="mission-title" tabindex="-1">Lock Cracker</h2>
+    <p class="mission-sub">A brute-force attack tries every possible code until one works. Pick a lock, set the length, and see how long that takes.</p>
+
+    <div class="lock-grid">
+      <div class="panel">
+        <fieldset class="seg">
+          <legend>Lock type</legend>
+          <div class="seg-opts">
+            <label><input type="radio" name="lockset" value="digits" checked><span>Digits (10 symbols)</span></label>
+            <label><input type="radio" name="lockset" value="lower"><span>Lowercase letters (26)</span></label>
+            <label><input type="radio" name="lockset" value="all"><span>Letters, digits, symbols (94)</span></label>
+          </div>
+        </fieldset>
+        <label class="slider-label" for="lenSlider">Code length: <span id="lenOut">4</span> characters</label>
+        <input type="range" id="lenSlider" min="1" max="16" value="4">
+        <div class="formula" id="formula" aria-live="polite"></div>
+
+        <div class="reels" id="reels" aria-hidden="true"></div>
+        <div class="meter" aria-hidden="true"><div id="meterFill"></div></div>
+        <div class="lock-stats">
+          <span>Guesses tried: <strong id="guessCount">0</strong></span>
+          <span id="simClock"></span>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="crackBtn">Crack it</button>
+          <button class="btn ghost" id="newCodeBtn">New secret code</button>
+        </div>
+        <div class="result" id="lockResult" aria-live="polite"></div>
+      </div>
+
+      <div class="panel">
+        <h3>What’s happening?</h3>
+        <p id="lockExplain">The computer starts at the very first code and counts up, one guess at a time, until it hits the secret code. That’s brute force: no tricks, just trying everything.</p>
+        <div class="estimate">Time to try every possible code at 1 billion guesses per second:<strong id="estTime"></strong></div>
+        <h3>How fast does it grow?</h3>
+        <canvas id="lockChart" role="img" aria-label="Graph of possible codes by length"></canvas>
+        <p class="chart-cap" id="chartCap"></p>
+      </div>
+    </div>
+    <div class="complete" id="lockComplete" hidden>
+      <span>Mission complete: Lock Cracker ✓</span>
+      <button class="btn primary" data-go="home">Back to missions</button>
+    </div>
+  </div>
+</section>
+
+<!-- PASSWORD BUILDER -->
+<section id="pw" class="screen theme-lock theme-pw" hidden>
+  <div class="wrap">
+    <div class="screen-nav">
+      <button class="btn-back" data-go="home">Back to missions</button>
+      <span class="pill" id="pwPill">In progress</span>
+    </div>
+    <h2 class="mission-title" tabindex="-1">Password Builder</h2>
+    <p class="mission-sub">Password requirements aren’t random rules. Each one makes a brute-force attack take longer. Your goal: build a password that meets every requirement and would take at least 1 million years to crack.</p>
+    <p class="pw-warn">Practice only. Don’t type a password you really use. Nothing you type is saved or sent anywhere.</p>
+
+    <div class="lock-grid">
+      <div class="panel">
+        <label class="slider-label" for="pwInput">Build a password</label>
+        <div class="pw-row">
+          <input type="text" id="pwInput" class="pw-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Start typing...">
+          <button class="btn ghost small" id="pwHide" aria-pressed="false">Hide</button>
+        </div>
+        <div class="strength" aria-hidden="true"><div id="pwBar"></div></div>
+        <p class="strength-label" id="pwLabel" aria-live="polite">Type a password to test it.</p>
+        <ul class="reqs" id="pwReqs" aria-label="Security requirements"></ul>
+        <div class="goal" id="pwGoal"></div>
+      </div>
+      <div class="panel">
+        <h3>What’s happening?</h3>
+        <div id="pwMath"><p>Start typing. You’ll see how many symbols an attacker has to try in each spot, and how long a brute-force attack would take.</p></div>
+        <div class="estimate">Time to try every possible password at 1 billion guesses per second:<strong id="pwTime">—</strong></div>
+        <p id="pwTip" class="pw-tip"></p>
+      </div>
+    </div>
+
+    <div class="panel stack">
+      <h3>Which would take longer to crack?</h3>
+      <div id="challenge"></div>
+    </div>
+
+    <div class="panel stack">
+      <h3>Beyond brute force</h3>
+      <p><strong>Don’t reuse passwords.</strong> When one website gets hacked, attackers try the stolen passwords on other sites. A strong password used everywhere is only as safe as the weakest site.</p>
+      <p><strong>Turn on multi-factor authentication (MFA).</strong> MFA asks for a second proof, like a code sent to your phone. Even if someone gets your password, they still can’t log in.</p>
+      <p style="margin:0"><strong>Skip personal info.</strong> Names, birthdays, pets, and teams are the first things attackers guess. A long phrase of random words is easier to remember and much harder to crack.</p>
+    </div>
+    <div class="complete" id="pwComplete" hidden>
+      <span>Mission complete: Password Builder ✓</span>
+      <button class="btn primary" data-go="home">Back to missions</button>
+    </div>
+  </div>
+</section>
+
+<!-- ROUTE PLANNER -->
+<section id="route" class="screen theme-route" hidden>
+  <div class="wrap">
+    <div class="screen-nav">
+      <button class="btn-back" data-go="home">Back to missions</button>
+      <span class="pill" id="routePill">In progress</span>
+    </div>
+    <h2 class="mission-title" tabindex="-1">Route Planner</h2>
+    <p class="mission-sub">It works like a map app, with one twist: your delivery truck has to visit every stop and come back to the warehouse. Which order is fastest?</p>
+
+    <div id="routeIntro" class="panel intro-card">
+      <h3 class="intro-h" tabindex="-1">Before you start: what’s a heuristic?</h3>
+      <p class="intro-lede">A <strong>heuristic</strong> is a shortcut rule that finds a <em>good-enough</em> answer quickly. It isn’t guaranteed to find the <em>best</em> answer.</p>
+      <div class="ex-grid">
+        <div class="ex"><span class="ex-ic" aria-hidden="true">🛒</span><strong>Checkout line</strong><p>Pick the shortest line. It usually works, unless the person ahead has a cart full of coupons.</p></div>
+        <div class="ex"><span class="ex-ic" aria-hidden="true">📚</span><strong>Studying</strong><p>Start with the topic you missed most on the last quiz. Not perfect, but a smart place to begin.</p></div>
+        <div class="ex"><span class="ex-ic" aria-hidden="true">🚚</span><strong>Driving</strong><p>Go to the closest stop next. It’s fast to decide, but it can leave you with a long drive home.</p></div>
+      </div>
+      <h3 class="intro-h2">Why it matters for delivery routes</h3>
+      <p>To be sure you have the fastest route, you’d have to check every possible order of stops. 5 places is only 12 routes. 20 places is about 61 quadrillion routes. Delivery companies can’t wait that long, so they use heuristics.</p>
+      <div class="intro-q">
+        <p id="iqText"><strong>Quick check:</strong> You need to drop off packages at 6 houses. Which plan is a heuristic?</p>
+        <div class="iq-opts" role="group" aria-labelledby="iqText">
+          <button class="iq" data-a="every">Write down every possible order, time each one, and pick the fastest.</button>
+          <button class="iq" data-a="nn">Always drive to the closest house you haven’t visited yet.</button>
+          <button class="iq" data-a="skip">Skip the houses that are far away.</button>
+        </div>
+        <p class="iq-fb" id="iqFb" aria-live="polite"></p>
+      </div>
+      <p class="intro-mission"><strong>Your mission:</strong></p>
+      <ol class="intro-steps">
+        <li>Plan your own route on the map below by tapping the stops in order.</li>
+        <li>Let the computer check every possible route.</li>
+        <li>Try the nearest neighbor heuristic, then compare all three.</li>
+      </ol>
+      <div class="btn-row" style="align-items:center"><button class="btn primary" id="startPlanning" disabled>Start planning</button><span class="muted" id="startHint">Answer the quick check to unlock.</span></div>
+    </div>
+
+    <div id="routeMain">
+      <div class="route-grid">
+        <div>
+          <div class="map-wrap"><canvas id="map" role="img" aria-label="Delivery map"></canvas></div>
+          <p class="map-status" id="mapStatus" aria-live="polite"></p>
+          <div class="legend">
+            <span><i class="sw user" aria-hidden="true"></i>Purple: your route</span>
+            <span><i class="sw" aria-hidden="true"></i>Blue: best route (checked every route)</span>
+            <span><i class="sw dash" aria-hidden="true"></i>Gray dashed: nearest-neighbor heuristic</span>
+          </div>
+          <div class="mode-row">
+            <div class="view-toggle" role="group" aria-label="Map mode">
+              <button class="vt mode" data-mode="plan" aria-pressed="true">Plan my route</button>
+              <button class="vt mode" data-mode="edit" aria-pressed="false">Edit stops</button>
+            </div>
+            <button class="linkish" id="reopenIntro" hidden>Review: what’s a heuristic?</button>
+          </div>
+          <div class="btn-row" id="editBtns" hidden>
+            <button class="btn ghost small" id="addCityBtn">Add random stop</button>
+            <button class="btn ghost small" id="undoBtn">Undo last stop</button>
+            <button class="btn ghost small" id="layoutBtn">New random layout</button>
+            <button class="btn ghost small" id="clearBtn">Clear map</button>
+          </div>
+        </div>
+
+        <div class="panel dir-panel">
+          <div class="count-box" aria-live="polite">
+            <span id="cityCount">No places yet</span>
+            <span class="big" id="routeCount">—</span>
+            <span id="routeFormula" class="muted formula-note"></span>
+          </div>
+          <div id="planCard" class="plan-card"></div>
+          <div class="btn-row">
+            <button class="btn primary" id="bruteBtn">Check every route</button>
+            <button class="btn teal" id="nnBtn">Nearest neighbor heuristic</button>
+          </div>
+          <p class="muted lock-note" id="lockNote"></p>
+          <h3>What’s happening?</h3>
+          <p id="routeExplain">Plan your route first. Then compare it with two computer algorithms: one that checks every possible route, and a heuristic that takes a shortcut.</p>
+          <div id="refuse" class="refuse" hidden aria-live="polite"></div>
+          <h3 class="results-h">Results</h3>
+          <div id="compare"></div>
+          <div id="directions"></div>
+        </div>
+      </div>
+    </div>
+    <div class="complete" id="routeComplete" hidden>
+      <span>Mission complete: Route Planner ✓</span>
+      <button class="btn primary" data-go="home">Back to missions</button>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>Learning activity created by B.Estes assisted with AI, used with permission.</footer>
+
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const reduceMotion=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const RATE=1e9;
+const AGE_UNIVERSE=13.8e9;
+const progress={lock:false,route:false,pw:false};
+let currentScreen='home';
+
+/* ---------- helpers ---------- */
+function plural(n,w){return `${Number(n).toLocaleString('en-US')} ${w}${n===1?'':'s'}`;}
+function humanNum(x){
+  if(!isFinite(x)) return 'an enormous number';
+  if(x<1e6) return Math.round(x).toLocaleString('en-US');
+  if(x>=1e36){const e=Math.floor(Math.log10(x));return `${(x/Math.pow(10,e)).toFixed(1)} × 10^${e}`;}
+  const names=[[1e33,'decillion'],[1e30,'nonillion'],[1e27,'octillion'],[1e24,'septillion'],[1e21,'sextillion'],[1e18,'quintillion'],[1e15,'quadrillion'],[1e12,'trillion'],[1e9,'billion'],[1e6,'million']];
+  for(const [v,n] of names){
+    if(x>=v){const q=x/v;return `${q<10?q.toFixed(1).replace(/\.0$/,''):Math.round(q).toLocaleString('en-US')} ${n}`;}
+  }
+}
+function fmtTime(s){
+  if(!isFinite(s)) return 'forever';
+  if(s<0.001) return 'less than 1 millisecond';
+  if(s<1) return plural(Math.max(1,Math.round(s*1000)),'millisecond');
+  if(s<60){const v=s<10?Math.round(s*10)/10:Math.round(s);return `${v} second${v===1?'':'s'}`;}
+  const m=s/60; if(m<60) return plural(Math.round(m),'minute');
+  const h=m/60; if(h<24) return plural(Math.round(h),'hour');
+  const d=h/24; if(d<365.25) return plural(Math.round(d),'day');
+  const y=d/365.25;
+  if(y<1e6) return plural(Math.round(y),'year');
+  if(y<AGE_UNIVERSE) return `${humanNum(y)} years`;
+  const t=y/AGE_UNIVERSE;
+  return `about ${t<10?t.toFixed(1):humanNum(t)} times the age of the universe`;
+}
+function fmtMs(ms){return ms<0.1?'under 0.1 ms':`${ms.toFixed(1)} ms`;}
+function fact(n){let r=1;for(let i=2;i<=n;i++) r*=i;return r;}
+function sci(big){const s=big.toString();return `${s[0]}.${s[1]} × 10<sup>${s.length-1}</sup>`;}
+
+/* ---------- navigation ---------- */
+function show(id){
+  stopLock(true); stopRouteAnim();
+  $$('.screen').forEach(s=>{s.hidden=s.id!==id;});
+  document.body.dataset.screen=id;
+  currentScreen=id;
+  updateHome();
+  window.scrollTo(0,0);
+  const h=$('#'+id+' [tabindex="-1"]'); if(h) h.focus({preventScroll:true});
+  if(id==='lock') drawLockChart();
+  if(id==='route'){resizeMap();updateRoute();defaultStatus();}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b) show(b.dataset.go);});
+
+function updateHome(){
+  const mark='<span class="done-mark">Complete ✓</span>';
+  $('#tileLock').innerHTML=progress.lock?mark:'Not started';
+  $('#tilePw').innerHTML=progress.pw?mark:'Not started';
+  $('#tileRoute').innerHTML=progress.route?mark:'Not started';
+  const n=(progress.lock?1:0)+(progress.route?1:0)+(progress.pw?1:0);
+  $('#homeProgress').textContent=n===3?'All 3 missions complete. Nice work.':`${n} of 3 complete. Do the missions in any order.`;
+  $('#lockPill').textContent=progress.lock?'Complete ✓':'In progress';
+  $('#pwPill').textContent=progress.pw?'Complete ✓':'In progress';
+  $('#routePill').textContent=progress.route?'Complete ✓':'In progress';
+}
+
+/* ============ MISSION 1: LOCK CRACKER ============ */
+const SETS={
+  digits:{chars:'0123456789'},
+  lower:{chars:'abcdefghijklmnopqrstuvwxyz'},
+  all:{chars:Array.from({length:94},(_,i)=>String.fromCharCode(33+i)).join('')}
+};
+const lock={set:'digits',len:4,secret:'',target:0,running:false,raf:null,ranCrack:false};
+const kNow=()=>SETS[lock.set].chars.length;
+
+function renderReels(str,cracked){
+  const r=$('#reels'); r.classList.toggle('cracked',!!cracked);
+  let html=''; for(let i=0;i<lock.len;i++) html+='<span class="reel"></span>';
+  r.innerHTML=html;
+  const cells=r.children; for(let i=0;i<cells.length;i++) cells[i].textContent=str?str[i]:'?';
+}
+function renderReelsText(str){const cells=$('#reels').children;for(let i=0;i<cells.length;i++) cells[i].textContent=str[i];}
+function newSecret(){
+  const chars=SETS[lock.set].chars,k=chars.length;let s='',t=0;
+  const total=Math.pow(k,lock.len);
+  for(let i=0;i<lock.len;i++){const d=Math.floor(Math.random()*k);s+=chars[d];t=t*k+d;}
+  lock.secret=s; lock.target=total<9e15?t:Infinity;
+}
+function updateLock(){
+  const k=kNow(),L=lock.len;
+  const big=BigInt(k)**BigInt(L);
+  const total=Math.pow(k,L);
+  $('#lenOut').textContent=L;
+  $('#formula').innerHTML=total<1e15
+    ? `${k}<sup>${L}</sup> = ${big.toLocaleString('en-US')} possible codes`
+    : `${k}<sup>${L}</sup> ≈ ${sci(big)} possible codes<span class="exact">Exactly ${big.toLocaleString('en-US')}</span>`;
+  $('#estTime').textContent=fmtTime(total/RATE);
+  newSecret();
+  renderReels(null);
+  $('#guessCount').textContent='0';
+  $('#simClock').textContent='';
+  $('#meterFill').style.width='0%';
+  $('#lockResult').innerHTML='';
+  $('#lockExplain').textContent='The computer starts at the very first code and counts up, one guess at a time, until it hits the secret code. That’s brute force: no tricks, just trying everything.';
+  drawLockChart();
+}
+function guessFromIndex(idx){
+  const chars=SETS[lock.set].chars,k=chars.length;let n=idx;const out=new Array(lock.len);
+  for(let i=lock.len-1;i>=0;i--){out[i]=chars[n%k];n=Math.floor(n/k);}
+  return out.join('');
+}
+function setLockControls(on){
+  $$('input[name=lockset]').forEach(i=>i.disabled=!on);
+  $('#lenSlider').disabled=!on; $('#newCodeBtn').disabled=!on;
+  $('#crackBtn').textContent=on?'Crack it':'Stop';
+}
+function stopLock(silent){
+  if(!lock.running) return;
+  cancelAnimationFrame(lock.raf); lock.running=false; setLockControls(true);
+  if(!silent){
+    lock.ranCrack=true;
+    $('#lockResult').innerHTML=`<strong>Stopped.</strong> The computer gave up after ${$('#guessCount').textContent} guesses. Press Crack it to try again.`;
+    checkLockDone();
+  }
+}
+function crack(){
+  if(lock.running){stopLock(false);return;}
+  const total=Math.pow(kNow(),lock.len);
+  const need=lock.target+1;
+  let mode,duration,slowed=false;
+  if(need<=40){mode='step';duration=need*130;slowed=true;}
+  else if(need/RATE<=6){mode='interp';duration=Math.max(need/RATE*1000,2500);slowed=need/RATE<2.5;}
+  else {mode='live';duration=6000;}
+  if(reduceMotion) duration=Math.min(duration,500);
+  const LIVE_SECS=6;
+  $('#lockExplain').textContent = mode==='live'
+    ? 'This is running at the speed of a fast computer: 1 billion guesses every second. Watch how little of the total it gets through.'
+    : slowed
+      ? 'We slowed this way down so you can watch. A real computer would finish almost instantly.'
+      : 'This is running at the speed of a fast computer: 1 billion guesses every second.';
+  lock.running=true; setLockControls(false); $('#lockResult').innerHTML='';
+  const t0=performance.now();
+  const frame=now=>{
+    const frac=Math.min(1,(now-t0)/duration);
+    let count;
+    if(mode==='step') count=Math.max(1,Math.ceil(frac*need));
+    else if(mode==='interp') count=Math.max(1,Math.floor(frac*need));
+    else count=Math.max(1,Math.floor(frac*LIVE_SECS*RATE));
+    if(count>=need) count=need;
+    renderReelsText(guessFromIndex(count-1));
+    $('#guessCount').textContent=count.toLocaleString('en-US');
+    $('#meterFill').style.width=Math.min(100,count/total*100)+'%';
+    $('#simClock').textContent=mode==='live'?`Computer time: ${(frac*LIVE_SECS).toFixed(1)} s`:'';
+    if(count>=need){
+      lock.running=false;setLockControls(true);lock.ranCrack=true;
+      renderReels(lock.secret,true);
+      $('#lockResult').innerHTML=`<strong>Cracked!</strong> Found after ${need.toLocaleString('en-US')} ${need===1?'guess':'guesses'}. At 1 billion guesses per second, a real computer needs ${fmtTime(need/RATE)}.${slowed?' (We slowed it down so you could see it.)':''}`;
+      checkLockDone(); return;
+    }
+    if(frac>=1){
+      lock.running=false;setLockControls(true);lock.ranCrack=true;
+      const tried=LIVE_SECS*RATE;
+      $('#lockResult').innerHTML=`<strong>Still locked.</strong> In 6 seconds the computer tried 6 billion codes. That’s only about 1 out of every ${humanNum(total/tried)} possible codes. Trying them all would take ${fmtTime(total/RATE)}.`;
+      checkLockDone(); return;
+    }
+    lock.raf=requestAnimationFrame(frame);
+  };
+  lock.raf=requestAnimationFrame(frame);
+}
+function drawLockChart(){
+  const c=$('#lockChart'); const w=c.clientWidth; if(!w) return;
+  const h=Math.round(Math.min(260,Math.max(180,w*0.55)));
+  const dpr=window.devicePixelRatio||1;
+  c.width=Math.round(w*dpr); c.height=Math.round(h*dpr); c.style.height=h+'px';
+  const g=c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const k=kNow(),L=lock.len,maxL=Math.max(L,2);
+  const vals=[];for(let i=1;i<=maxL;i++) vals.push(Math.pow(k,i));
+  const top=vals[vals.length-1];
+  const pad={l:14,r:18,t:34,b:44};
+  const X=i=>pad.l+(i-1)/(maxL-1)*(w-pad.l-pad.r);
+  const Y=v=>h-pad.b-(v/top)*(h-pad.t-pad.b);
+  g.strokeStyle='#30447A';g.lineWidth=1;
+  g.beginPath();g.moveTo(pad.l,h-pad.b);g.lineTo(w-pad.r,h-pad.b);g.stroke();
+  g.fillStyle='#B3C1E0';g.font='13px "Atkinson Hyperlegible", Verdana, sans-serif';g.textAlign='center';
+  const every=maxL>10?2:1;
+  for(let i=1;i<=maxL;i++){ if((i-1)%every===0||i===maxL) g.fillText(String(i),X(i),h-pad.b+18); }
+  g.strokeStyle='#FFB547';g.lineWidth=3;g.beginPath();
+  vals.forEach((v,i)=>{const x=X(i+1),y=Y(v);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();
+  vals.forEach((v,i)=>{g.beginPath();g.arc(X(i+1),Y(v),i===maxL-1?6:3.5,0,Math.PI*2);g.fillStyle=i===maxL-1?'#7FD8FF':'#FFB547';g.fill();});
+  g.fillStyle='#EAF0FF';g.textAlign='right';g.font='bold 14px "Atkinson Hyperlegible", Verdana, sans-serif';
+  g.fillText(`${humanNum(top)} codes at length ${maxL}`,w-pad.r,18);
+  g.fillStyle='#B3C1E0';g.textAlign='center';g.font='13px "Atkinson Hyperlegible", Verdana, sans-serif';
+  g.fillText('code length',w/2,h-4);
+  c.setAttribute('aria-label',`Line graph of possible codes for lengths 1 to ${maxL}. It stays near zero, then shoots up to ${humanNum(top)} at length ${maxL}.`);
+  $('#chartCap').textContent=`Each step to the right multiplies the total by ${k}. The shorter lengths look flat because length ${maxL} is so much bigger. That’s exponential growth.`;
+}
+function checkLockDone(){
+  if(lock.ranCrack&&!progress.lock) progress.lock=true;
+  $('#lockComplete').hidden=!progress.lock;
+  updateHome();
+}
+$$('input[name=lockset]').forEach(i=>i.addEventListener('change',()=>{lock.set=i.value;updateLock();}));
+$('#lenSlider').addEventListener('input',e=>{lock.len=+e.target.value;updateLock();});
+$('#crackBtn').addEventListener('click',crack);
+$('#newCodeBtn').addEventListener('click',()=>{updateLock();$('#lockResult').textContent='New secret code set.';});
+
+/* ============ MISSION 2: PASSWORD BUILDER ============ */
+const COMMON=['password','123456','qwerty','abc123','letmein','iloveyou','admin','welcome','monkey','dragon','football','baseball','basketball','soccer','sunshine','princess','master','shadow','superman','batman','trustno1','login','starwars','hello','freedom','whatever','qwertyuiop','asdfgh','zxcvbnm','111111','000000','secret','summer','winter','spring','autumn','flower','cheese','computer','michael','jordan','pokemon','minecraft','charlie','hunter','killer','tigers','eagles','yankees','cowboys','lovely','buster','pepper','ginger','cookie','school','student','teacher'];
+const SEQS=['0123456789','abcdefghijklmnopqrstuvwxyz','qwertyuiop','asdfghjkl','zxcvbnm','9876543210','zyxwvutsrqponmlkjihgfedcba'];
+const YEAR_S=31557600, GOAL_YEARS=1e6;
+const pwState={goal:false,rounds:[],ri:0,correct:0,challengeDone:false};
+function deLeet(s){return s.toLowerCase().replace(/0/g,'o').replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/[4@]/g,'a').replace(/[5$]/g,'s').replace(/7/g,'t').replace(/8/g,'b');}
+function findPattern(pw){
+  const low=pw.toLowerCase(),d=deLeet(pw);
+  for(const w of COMMON){if(w.length>=4&&(low.includes(w)||d.includes(w))) return `it contains “${w}”, a common password`;}
+  for(const s of SEQS){for(let i=0;i+4<=s.length;i++){if(low.includes(s.slice(i,i+4))) return `it contains “${s.slice(i,i+4)}”, a simple keyboard or counting pattern`;}}
+  if(/(.)\1{3,}/.test(pw)) return 'it repeats the same character over and over';
+  if(pw.length>=6){const half=pw.slice(0,Math.floor(pw.length/2));if(half.length>=3&&pw===half+half) return 'it repeats the same chunk twice';}
+  return null;
+}
+function analyzePw(pw){
+  const has={lower:/[a-z]/.test(pw),upper:/[A-Z]/.test(pw),digit:/[0-9]/.test(pw),symbol:/[^A-Za-z0-9]/.test(pw)};
+  const parts=[];let size=0;
+  if(has.lower){size+=26;parts.push('lowercase (26)');}
+  if(has.upper){size+=26;parts.push('uppercase (26)');}
+  if(has.digit){size+=10;parts.push('numbers (10)');}
+  if(has.symbol){size+=32;parts.push('symbols (32)');}
+  const len=pw.length;
+  const log10=len&&size?len*Math.log10(size):0;
+  const secs=log10>300?Infinity:Math.pow(10,log10)/RATE;
+  const pattern=len?findPattern(pw):null;
+  return {has,size,parts,len,log10,secs,pattern};
+}
+function pwTimeText(a){
+  if(a.pattern) return 'Almost instantly';
+  if(!isFinite(a.secs)) return 'Far longer than the age of the universe';
+  const t=fmtTime(a.secs);return t.charAt(0).toUpperCase()+t.slice(1);
+}
+function bigFromLog(log10){
+  if(log10<15) return Math.round(Math.pow(10,log10)).toLocaleString('en-US');
+  const e=Math.floor(log10),m=Math.pow(10,log10-e);return `${m.toFixed(1)} × 10<sup>${e}</sup>`;
+}
+function updatePw(){
+  const pw=$('#pwInput').value,a=analyzePw(pw);
+  const reqs=[
+    [a.len>=12,'At least 12 characters'],
+    [a.has.upper,'An uppercase letter (A–Z)'],
+    [a.has.lower,'A lowercase letter (a–z)'],
+    [a.has.digit,'A number (0–9)'],
+    [a.has.symbol,'A symbol (like ! # $ ?)'],
+    [a.len>0&&!a.pattern,'Not a common password or simple pattern']
+  ];
+  $('#pwReqs').innerHTML=reqs.map(([ok,t])=>`<li class="${ok?'ok':''}"><span class="ri" aria-hidden="true">${ok?'✓':'✗'}</span>${t}<span class="sr-only">${ok?' (met)':' (not met)'}</span></li>`).join('');
+  const bar=$('#pwBar'),label=$('#pwLabel');
+  if(!a.len){bar.style.width='0';label.textContent='Type a password to test it.';$('#pwTime').textContent='—';
+    $('#pwMath').innerHTML='<p>Start typing. You’ll see how many symbols an attacker has to try in each spot, and how long a brute-force attack would take.</p>';$('#pwTip').textContent='';$('#pwGoal').innerHTML='';$('#pwGoal').classList.remove('met');return;}
+  const years=a.secs/YEAR_S;
+  let lvl,color;
+  if(a.pattern||a.secs<3600){lvl='Very weak';color='#FF6B6B';}
+  else if(years<1){lvl='Weak';color='#FF9F45';}
+  else if(years<GOAL_YEARS){lvl='Okay, but not there yet';color='#FFD166';}
+  else if(years<1e12){lvl='Strong';color='#7CE0A0';}
+  else {lvl='Very strong';color='#4ADE80';}
+  const goalLog=Math.log10(GOAL_YEARS*YEAR_S*RATE);
+  const pct=a.pattern?4:Math.max(4,Math.min(100,a.log10/goalLog*100));
+  bar.style.width=pct+'%';bar.style.background=color;
+  label.innerHTML=`<strong style="color:${color}">${lvl}.</strong> ${a.pattern?'Cracked almost instantly.':'Brute force would take up to '+fmtTime(a.secs)+'.'}`;
+  $('#pwTime').textContent=pwTimeText(a);
+  let math=`<p><strong>Symbols per spot:</strong> ${a.parts.join(' + ')} = <strong>${a.size}</strong></p>
+    <p><strong>Length:</strong> ${a.len} characters</p>
+    <p><strong>Possible passwords:</strong> ${a.size}<sup>${a.len}</sup> ≈ ${bigFromLog(a.log10)}</p>`;
+  if(a.pattern) math+=`<p class="pw-alert"><strong>Watch out:</strong> ${a.pattern}. Attackers don’t start with brute force. They try lists of common passwords and patterns first, so this would fall almost instantly, no matter what the math says.</p>`;
+  $('#pwMath').innerHTML=math;
+  const missing=[];if(!a.has.upper) missing.push(['an uppercase letter',26]);if(!a.has.lower) missing.push(['a lowercase letter',26]);if(!a.has.digit) missing.push(['a number',10]);if(!a.has.symbol) missing.push(['a symbol',32]);
+  let tip;
+  if(a.pattern) tip='Try replacing the common word or pattern with something unpredictable, like a few random words strung together.';
+  else if(a.len<12) tip=`Each extra character multiplies the attacker’s work by ${a.size}. Length is the most powerful requirement.`;
+  else if(missing.length) tip=`Adding ${missing[0][0]} would raise the symbols per spot from ${a.size} to ${a.size+missing[0][1]}, and that bigger base gets multiplied ${a.len} times.`;
+  else tip=`Every requirement met. Each extra character still multiplies the attacker’s work by ${a.size}.`;
+  $('#pwTip').textContent=tip;
+  const allMet=reqs.every(r=>r[0]);
+  const met=allMet&&years>=GOAL_YEARS;
+  $('#pwGoal').innerHTML=met?'<strong>Goal reached ✓</strong> Every requirement met, and a brute-force attack would take over 1 million years.'
+    :allMet?'Every requirement met. Keep going until the time reaches 1 million years.':'Goal: meet every requirement and reach 1 million years.';
+  $('#pwGoal').classList.toggle('met',met);
+  if(met&&!pwState.goal){pwState.goal=true;checkPwDone();}
+}
+$('#pwInput').addEventListener('input',updatePw);
+$('#pwHide').addEventListener('click',e=>{const i=$('#pwInput'),hide=i.type==='text';i.type=hide?'password':'text';e.currentTarget.textContent=hide?'Show':'Hide';e.currentTarget.setAttribute('aria-pressed',String(hide));});
+
+const ROUNDS=[
+  {a:'Tr0ub!e',b:'purplecactusjumpingriver',
+   why:'Length wins. The short password uses all four symbol types, but it’s only 7 characters. The long one is just lowercase letters, yet 24 spots of 26 choices each is a far bigger number than 7 spots of 94.'},
+  {a:'Password123!',b:'k7#Qm2',
+   why:'Password123! checks every box, but it’s built on “password,” one of the first things attackers try. It falls almost instantly. k7#Qm2 is random, though at 6 characters it still isn’t safe. Meeting the rules with a predictable pattern doesn’t help.'},
+  {a:'bluewhale',b:'BlueWhale',
+   why:'Adding uppercase letters doubles the symbols per spot from 26 to 52. With 9 spots, that bigger base multiplies the work by about 512.'},
+  {a:'Q8$vLp',b:'Q8$vLp2#kT',
+   why:'Each extra character multiplies the work by 94. Four more characters turned minutes into centuries.'},
+  {a:'Jordan2010',b:'ivh2pz9qwm',
+   why:'Names and years are personal info that attackers guess early, especially if you post about them. Random characters of the same length are much harder.'}
+];
+function startChallenge(){pwState.rounds=ROUNDS.map(r=>Math.random()<0.5?{...r,a:r.b,b:r.a}:{...r});pwState.ri=0;pwState.correct=0;renderRound();}
+function renderRound(){
+  const box=$('#challenge'),r=pwState.rounds[pwState.ri];
+  box.innerHTML=`<p class="muted-lock">Round ${pwState.ri+1} of ${pwState.rounds.length}</p>
+    <div class="pair">${[0,1].map(i=>`<button class="pw-choice" data-i="${i}"><span class="pw-str"></span><span class="pw-t"></span></button>`).join('')}</div>
+    <div id="roundFb" aria-live="polite"></div>`;
+  const btns=$$('.pw-choice',box);
+  [r.a,r.b].forEach((p,i)=>{btns[i].querySelector('.pw-str').textContent=p;btns[i].setAttribute('aria-label',`Password: ${p.split('').join(' ')}`);});
+  btns.forEach(b=>b.addEventListener('click',()=>answerRound(+b.dataset.i)));
+}
+function answerRound(i){
+  const r=pwState.rounds[pwState.ri],an=[r.a,r.b].map(analyzePw);
+  const score=x=>x.pattern?-1:x.log10;
+  const win=score(an[0])>score(an[1])?0:1,ok=i===win;if(ok) pwState.correct++;
+  $$('.pw-choice').forEach((b,j)=>{b.disabled=true;b.classList.add(j===win?'win':'lose');b.querySelector('.pw-t').textContent=`${pwTimeText(an[j])}${j===win?' ✓ takes longer':''}`;});
+  const last=pwState.ri===pwState.rounds.length-1;
+  $('#roundFb').innerHTML=`<div class="round-fb"><strong>${ok?'Correct.':'Not quite.'}</strong> <span></span></div>
+    <div class="btn-row"><button class="btn primary small" id="nextRound">${last?'Finish':'Next round'}</button></div>`;
+  $('#roundFb .round-fb span').textContent=r.why;
+  const nb=$('#nextRound');nb.focus();
+  nb.addEventListener('click',()=>{
+    if(!last){pwState.ri++;renderRound();$('.pw-choice').focus();return;}
+    pwState.challengeDone=true;checkPwDone();
+    $('#challenge').innerHTML=`<p><strong>You got ${pwState.correct} of ${pwState.rounds.length}.</strong> The big ideas: length matters most, every symbol type grows the base, and predictable passwords fall to list attacks no matter how many rules they meet.</p>
+      <div class="btn-row"><button class="btn ghost small" id="againRound">Play again</button></div>`;
+    $('#againRound').addEventListener('click',()=>{startChallenge();$('.pw-choice').focus();});
+  });
+}
+function checkPwDone(){
+  if(pwState.goal&&pwState.challengeDone&&!progress.pw) progress.pw=true;
+  $('#pwComplete').hidden=!progress.pw;
+  updateHome();
+}
+startChallenge();updatePw();
+
+/* ============ MISSION 3: ROUTE PLANNER ============ */
+const MAXC=12,BRUTE_MAX=8,DEMO_RATE=630;
+const GC=20,GR=12,BLOCK_MI=0.25,MPH=25,LX=15.5,LY=7.5;
+const PARK={x0:4,x1:7,y0:2,y1:5};
+const LETTERS='ABCDEFGHIJK';
+const START_MIN=9*60;
+const route={cities:[],best:null,nn:null,anim:null,raf:null,bruteMs:0,nnMs:0,ranBrute:false,ranNN:false,planned:false,
+  view:'user',drive:null,driveRaf:null,mode:'plan',started:false,quizOk:false,user:{order:[0],done:false,len:0}};
+const mapC=$('#map');
+let geo={cell:0,w:0,h:0,top:0};
+const inLake=(x,y)=>x>LX&&y>LY;
+const hBlocked=(y,x1,x2)=>y>LY&&Math.max(x1,x2)>LX;
+const vBlocked=(x,y1,y2)=>x>LX&&Math.max(y1,y2)>LY;
+/* Streets run in a grid, so each leg is an L-shape. If one L would cut through the lake, the other one never does. */
+function legPts(a,b){
+  if(!hBlocked(a.y,a.x,b.x)&&!vBlocked(b.x,a.y,b.y)) return [a,{x:b.x,y:a.y},b];
+  return [a,{x:a.x,y:b.y},b];
+}
+const mdist=(a,b)=>(Math.abs(a.x-b.x)+Math.abs(a.y-b.y))*BLOCK_MI;
+const toMin=mi=>mi/MPH*60;
+function tourLen(order){let d=0;for(let i=0;i<order.length;i++) d+=mdist(route.cities[order[i]],route.cities[order[(i+1)%order.length]]);return d;}
+function pathLen(order){let d=0;for(let i=0;i+1<order.length;i++) d+=mdist(route.cities[order[i]],route.cities[order[i+1]]);return d;}
+function fmtMin(m){return `${Math.max(1,Math.round(m))} min`;}
+function fmtClock(total){const h24=Math.floor(total/60)%24,m=Math.round(total%60);const mm=m===60?0:m,hh=m===60?(h24+1)%24:h24;const ap=hh>=12?'PM':'AM';const h12=hh%12===0?12:hh%12;return `${h12}:${String(mm).padStart(2,'0')} ${ap}`;}
+function orderText(order){return order.map(i=>i===0?'W':LETTERS[i-1]).join(' → ')+' → W';}
+function sameTour(a,b){if(!a||!b||a.length!==b.length) return false;const x=a.slice(1).join(','),y=b.slice(1).join(','),yr=b.slice(1).reverse().join(',');return x===y||x===yr;}
+
+/* ---- heuristic intro (sits above the map) ---- */
+$$('.iq').forEach(b=>b.addEventListener('click',()=>{
+  const a=b.dataset.a,fb=$('#iqFb');
+  $$('.iq').forEach(o=>o.classList.remove('picked-right','picked-wrong'));
+  if(a==='nn'){b.classList.add('picked-right');route.quizOk=true;$('#startPlanning').disabled=false;$('#startHint').textContent='';
+    fb.innerHTML='<strong>Correct.</strong> It’s a quick rule that usually gives a good route, but it might not be the very best one. This exact rule is called <strong>nearest neighbor</strong>, and you’ll test it later.';}
+  else if(a==='every'){b.classList.add('picked-wrong');fb.innerHTML='<strong>Not quite.</strong> That’s checking every route. It always finds the best answer, but it isn’t a shortcut. Try again.';}
+  else {b.classList.add('picked-wrong');fb.innerHTML='<strong>Not quite.</strong> That doesn’t deliver every package. A heuristic still solves the whole problem, just with a shortcut. Try again.';}
+}));
+$('#startPlanning').addEventListener('click',()=>{
+  const first=!route.started;
+  route.started=true;$('#routeIntro').hidden=true;$('#reopenIntro').hidden=false;$('#startPlanning').textContent='Close review';
+  resizeMap();updateRoute();defaultStatus();
+  $('#routeMain').scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'});
+  const t=first?$('#planCard .chip'):null;
+  (t||$('#reopenIntro')).focus({preventScroll:true});
+});
+$('#reopenIntro').addEventListener('click',()=>{
+  stopRouteAnim();$('#routeIntro').hidden=false;const h=$('#routeIntro .intro-h');
+  h.focus({preventScroll:true});h.scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'});
+});
+
+/* ---- drawing ---- */
+function resizeMap(){
+  const w=mapC.parentElement.clientWidth; if(!w) return;
+  const cell=w/(GC+1); const top=Math.round(Math.max(30,cell*1.5)); const h=Math.round(cell*(GR+1)+top); const dpr=window.devicePixelRatio||1;
+  mapC.width=Math.round(w*dpr); mapC.height=Math.round(h*dpr); mapC.style.height=h+'px';
+  geo={cell,w,h,top}; drawMap();
+}
+const PX=p=>[(p.x+0.5)*geo.cell,(p.y+0.5)*geo.cell+geo.top];
+const pinR=()=>Math.max(8,Math.min(13,geo.cell*0.4));
+function strokeLine(g,x1,y1,x2,y2){g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();}
+function drawBase(g){
+  const c=geo.cell,w=geo.w,h=geo.h;
+  g.fillStyle='#E8EAED';g.fillRect(0,0,w,h);
+  for(let cx=0;cx<GC;cx++) for(let cy=0;cy<GR;cy++){
+    if(cx+0.5>LX&&cy+0.5>LY) continue;
+    const park=cx>=PARK.x0&&cx<PARK.x1&&cy>=PARK.y0&&cy<PARK.y1;
+    g.fillStyle=park?'#C6E5BE':((cx*7+cy*13)%5===0?'#DCDFE3':'#F1F2F4');
+    const [x,y]=PX({x:cx,y:cy});g.fillRect(x+c*0.12,y+c*0.12,c*0.76,c*0.76);
+  }
+  const lx=(LX+0.5)*c,ly=(LY+0.5)*c+geo.top,r=c*1.2;
+  g.fillStyle='#A6CFEF';g.beginPath();
+  g.moveTo(lx+r,ly+c*0.15);g.quadraticCurveTo(lx+c*0.1,ly+c*0.1,lx+c*0.2,ly+r);
+  g.lineTo(lx+c*0.4,h+5);g.lineTo(w+5,h+5);g.lineTo(w+5,ly+c*0.3);
+  g.quadraticCurveTo(w-c*1.5,ly-c*0.2,lx+r,ly+c*0.15);g.fill();
+  const minorW=Math.max(3,c*0.2),majorW=Math.max(5,c*0.34);
+  g.lineCap='butt';
+  const lines=[];
+  for(let y=0;y<=GR;y++){const end=y>LY?LX:GC+0.5;const [x1,yy]=PX({x:-0.5,y});const [x2]=PX({x:end,y});lines.push({x1,y1:yy,x2,y2:yy,major:y%5===0});}
+  for(let x=0;x<=GC;x++){const end=x>LX?LY:GR+0.5;const [xx,y1]=PX({x,y:-0.5});const [,y2]=PX({x,y:end});lines.push({x1:xx,y1,x2:xx,y2,major:x%5===0});}
+  lines.filter(l=>!l.major).forEach(l=>{g.strokeStyle='#D3D6DA';g.lineWidth=minorW+2;strokeLine(g,l.x1,l.y1,l.x2,l.y2);});
+  lines.filter(l=>!l.major).forEach(l=>{g.strokeStyle='#FFFFFF';g.lineWidth=minorW;strokeLine(g,l.x1,l.y1,l.x2,l.y2);});
+  lines.filter(l=>l.major).forEach(l=>{g.strokeStyle='#E5B84B';g.lineWidth=majorW+2;strokeLine(g,l.x1,l.y1,l.x2,l.y2);});
+  lines.filter(l=>l.major).forEach(l=>{g.strokeStyle='#FDE293';g.lineWidth=majorW;strokeLine(g,l.x1,l.y1,l.x2,l.y2);});
+  if(c<20) return;
+  const fs=Math.max(10,Math.min(13,c*0.42));
+  const label=(t,x,y,rot,color,italic)=>{g.save();g.translate(x,y);g.rotate(rot);g.font=`${italic?'italic ':''}bold ${fs}px "Atkinson Hyperlegible", Verdana, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(t,0,0);g.fillStyle=color;g.fillText(t,0,0);g.restore();};
+  const [pkx,pky]=PX({x:(PARK.x0+PARK.x1)/2,y:(PARK.y0+PARK.y1)/2});label('Maple Park',pkx,pky,0,'#2E7D32',false);
+  label('Clear Lake',(LX+0.5)*c+(w-(LX+0.5)*c)/2+c*0.3,ly+(h-ly)/2+c*0.2,0,'#3A6E9E',true);
+  ['1st Ave','2nd Ave','3rd Ave','4th Ave','5th Ave'].forEach((t,i)=>{const [x,y]=PX({x:i*5,y:i*5===20?3.5:8.5});label(t,x,y,-Math.PI/2,'#5F6368');});
+  ['North St','Main St','Lake St'].forEach((t,i)=>{const [x,y]=PX({x:i===2?2.5:11.5,y:i*5});label(t,x,y,0,'#5F6368');});
+}
+function legsPts(order,closed){
+  const pts=[],n=order.length,m=closed?n:n-1;
+  for(let i=0;i<m;i++){const lp=legPts(route.cities[order[i]],route.cities[order[(i+1)%n]]);if(i===0) pts.push(lp[0]);pts.push(lp[1],lp[2]);}
+  return pts;
+}
+const tourPts=order=>legsPts(order,true);
+function strokePts(g,pts,off){g.beginPath();pts.forEach((p,i)=>{const [x,y]=PX(p);i?g.lineTo(x+off,y+off):g.moveTo(x+off,y+off);});g.stroke();}
+function drawBlue(g,order){const c=geo.cell;const pts=tourPts(order);g.setLineDash([]);g.lineJoin='round';g.lineCap='round';g.strokeStyle='#1A4FA8';g.lineWidth=Math.max(6,c*0.42);strokePts(g,pts,0);g.strokeStyle='#3B7BEA';g.lineWidth=Math.max(4,c*0.27);strokePts(g,pts,0);}
+function drawPin(g,x,y,color,dark,text,r){
+  g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(x,y+1,r*0.5,r*0.2,0,0,Math.PI*2);g.fill();
+  g.beginPath();g.moveTo(x,y);
+  g.bezierCurveTo(x-r*0.35,y-r*0.8,x-r,y-r*1.25,x-r,y-r*2);
+  g.arc(x,y-r*2,r,Math.PI,0);
+  g.bezierCurveTo(x+r,y-r*1.25,x+r*0.35,y-r*0.8,x,y);g.closePath();
+  g.fillStyle=color;g.fill();g.lineWidth=1.5;g.strokeStyle=dark;g.stroke();
+  g.fillStyle='#fff';g.font=`bold ${Math.round(r*1.05)}px "Atkinson Hyperlegible", Verdana, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(text,x,y-r*2+1);
+}
+function drawMap(){
+  if(!geo.w) return;
+  const dpr=window.devicePixelRatio||1; const g=mapC.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  drawBase(g);
+  const c=geo.cell,off=Math.max(3,c*0.16);
+  const others=!!(route.best||route.anim||route.nn);
+  const u=route.user;
+  const sel=route.anim?null:(viewRoute(route.view)?route.view:null);
+  const fade=v=>{g.globalAlpha=(sel&&v!==sel&&!(v==='user'&&!u.done))?0.3:1;};
+  if(u.order.length>1){
+    fade('user');
+    const pts=legsPts(u.order,u.done);
+    g.setLineDash([]);g.lineJoin='round';g.lineCap='round';
+    g.strokeStyle='#5B1F9E';g.lineWidth=Math.max(5,c*0.32);strokePts(g,pts,others?-off:0);
+    g.strokeStyle='#A855F7';g.lineWidth=Math.max(3,c*0.2);strokePts(g,pts,others?-off:0);
+    g.globalAlpha=1;
+  }
+  if(route.anim){
+    const a=route.anim;
+    if(a.i>0){g.setLineDash([]);g.lineJoin='round';g.strokeStyle='rgba(60,64,67,.45)';g.lineWidth=Math.max(2,c*0.12);strokePts(g,tourPts(a.tours[a.i-1]),0);}
+    drawBlue(g,a.tours[a.bestI]);
+  } else if(route.best){fade('best');drawBlue(g,route.best.order);g.globalAlpha=1;}
+  if(route.nn){fade('nn');g.lineJoin='round';g.lineCap='butt';g.setLineDash([Math.max(8,c*0.45),Math.max(5,c*0.28)]);g.strokeStyle='#4A4F55';g.lineWidth=Math.max(3,c*0.17);strokePts(g,tourPts(route.nn.order),off);g.setLineDash([]);g.globalAlpha=1;}
+  const r=pinR();
+  route.cities.forEach(p=>{const [x,y]=PX(p);g.fillStyle='#fff';g.beginPath();g.arc(x,y,3.5,0,Math.PI*2);g.fill();g.strokeStyle='#3C4043';g.lineWidth=1.5;g.stroke();});
+  route.cities.forEach((p,i)=>{const [x,y]=PX(p);if(i===0) drawPin(g,x,y,'#137333','#0B4F22','W',r*1.1);else drawPin(g,x,y,'#D93025','#8C1D18',LETTERS[i-1],r);});
+  u.order.forEach((ci,k)=>{if(k===0) return;const [x,y]=PX(route.cities[ci]);const bx=x+r*0.95,by=y-r*2.9,br=Math.max(7,r*0.62);
+    g.beginPath();g.arc(bx,by,br,0,Math.PI*2);g.fillStyle='#7E22CE';g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke();
+    g.fillStyle='#fff';g.font=`bold ${Math.round(br*1.2)}px "Atkinson Hyperlegible", Verdana, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(String(k),bx,by+1);});
+  if(route.drive&&route.drive.pos){const [x,y]=PX(route.drive.pos);g.beginPath();g.arc(x,y,Math.max(9,c*0.38)+4,0,Math.PI*2);g.fillStyle='rgba(59,123,234,.25)';g.fill();g.beginPath();g.arc(x,y,Math.max(7,c*0.3),0,Math.PI*2);g.fillStyle='#1A73E8';g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke();}
+  let label=`City street map with the warehouse and ${Math.max(0,route.cities.length-1)} delivery stops.`;
+  if(u.order.length>1) label+=` Your route so far: ${u.order.map(i=>i===0?'W':LETTERS[i-1]).join(', ')}.`;
+  if(route.best) label+=` Best route shown in blue, ${fmtMin(toMin(route.best.len))}.`;
+  if(route.nn) label+=` Heuristic route shown dashed, ${fmtMin(toMin(route.nn.len))}.`;
+  mapC.setAttribute('aria-label',label);
+}
+/* Redraw whenever the map's box changes size (including the first time it becomes visible inside an iframe). */
+/* The redraw waits for the next frame so it never changes the map's size while the browser is still measuring it. */
+let roPending=false;
+try{new ResizeObserver(()=>{
+  if(roPending) return; roPending=true;
+  requestAnimationFrame(()=>{roPending=false;const w=mapC.parentElement.clientWidth;if(w&&w!==geo.w) resizeMap();});
+}).observe(mapC.parentElement);}catch(e){}
+
+/* ---- status + state ---- */
+function setStatus(t){$('#mapStatus').textContent=t;}
+function nextHint(){
+  if(!route.started) return 'Answer the quick check above, then press Start planning.';
+  if(route.cities.length<3) return 'Switch to Edit stops and add at least 2 stops.';
+  if(!route.user.done) return 'Tap the red pins in the order you’d drive them.';
+  if(!route.ranBrute) return 'Next: press Check every route.';
+  if(!route.ranNN) return 'Next: try the nearest neighbor heuristic.';
+  return '';
+}
+function defaultStatus(){
+  const n=route.cities.length;
+  if(route.mode==='edit') setStatus(n===0?'Click any street corner to place your warehouse.':`${n-1} of ${MAXC-1} stops placed. Click a street corner to add a stop. No mouse? Use Add random stop.`);
+  else setStatus(nextHint()||'Every step done. Try a new layout to see if the heuristic does better or worse.');
+}
+function resetUser(){route.user={order:[0],done:false,len:0};if(route.view==='user') route.view='best';}
+function stopDrive(){if(route.drive){cancelAnimationFrame(route.driveRaf);route.drive=null;drawMap();}}
+function stopRouteAnim(){stopDrive();if(route.anim){cancelAnimationFrame(route.raf);route.anim=null;setRouteControls(true);}}
+function resetResults(){stopRouteAnim();route.best=null;route.nn=null;$('#refuse').hidden=true;}
+function resetAll(){resetResults();resetUser();}
+function setRouteControls(on){['#addCityBtn','#undoBtn','#layoutBtn','#clearBtn','#nnBtn','#bruteBtn'].forEach(s=>$(s).disabled=!on);$$('.vt.mode').forEach(b=>b.disabled=!on);if(on) updateButtons();renderPlanCard();}
+function updateButtons(){
+  const n=route.cities.length,locked=!route.user.done||!route.started;
+  $('#bruteBtn').disabled=n<3||locked;$('#nnBtn').disabled=n<3||locked;
+  $('#undoBtn').disabled=n===0;$('#addCityBtn').disabled=n>=MAXC;
+  $$('.vt.mode').forEach(b=>b.disabled=!route.started);
+  $('#lockNote').textContent=n<3?'':locked?'🔒 Plan your own route first. Then the computer gets its turn.':'';
+}
+function updateRoute(){
+  const n=route.cities.length;
+  $('#cityCount').textContent=n===0?'No places yet':n===1?'Warehouse only':`Warehouse + ${n-1} stop${n===2?'':'s'} = ${n} places`;
+  if(n<3){$('#routeCount').textContent='—';$('#routeFormula').textContent='Add at least 2 stops to make a route.';}
+  else{const r=fact(n-1)/2;$('#routeCount').textContent=plural(r,'possible route');$('#routeFormula').textContent=`(${n} − 1)! ÷ 2 = ${r.toLocaleString('en-US')}. We divide by 2 because driving the loop backward is the same trip.`;}
+  if(!route.anim) updateButtons();
+  drawMap();updateCompare();renderPlanCard();
+}
+
+/* ---- plan your own route ---- */
+function renderPlanCard(){
+  const box=$('#planCard'),n=route.cities.length,u=route.user,busy=!!route.anim;
+  if(!route.started){box.innerHTML='<p style="margin:0"><strong>Your turn is coming.</strong> Answer the quick check above, then press Start planning. You’ll tap the stops in the order you’d drive them.</p>';return;}
+  if(n<3){box.innerHTML='<p style="margin:0"><strong>Your turn:</strong> Switch to <em>Edit stops</em> and add at least 2 stops to plan a route.</p>';return;}
+  if(u.done){
+    box.innerHTML=`<p class="plan-h">Your route: <span class="user-time">${fmtMin(toMin(u.len))}</span> (${u.len.toFixed(2)} mi)</p>
+      <p class="plan-order">${orderText(u.order)}</p>
+      <div class="btn-row" style="margin-bottom:0"><button class="btn ghost small" id="planRedo" ${busy?'disabled':''}>Try a different order</button></div>`;
+    $('#planRedo').addEventListener('click',()=>{resetUser();updateRoute();defaultStatus();});
+    return;
+  }
+  const left=[];for(let i=1;i<n;i++) if(!u.order.includes(i)) left.push(i);
+  const soFar=pathLen(u.order);
+  box.innerHTML=`<p><strong>Your turn:</strong> Tap the stops in the order you’d drive them, on the map or below. The truck starts at W and returns there at the end.</p>
+    <p class="muted">Stop ${u.order.length} of ${n-1}${u.order.length>1?`, ${fmtMin(toMin(soFar))} so far`:''}</p>
+    <div class="chips" role="group" aria-label="Choose the next stop">${left.map(i=>`<button class="chip" data-i="${i}" ${busy?'disabled':''}>Stop ${LETTERS[i-1]}</button>`).join('')}</div>
+    <div class="btn-row" style="margin-bottom:0"><button class="btn ghost small" id="planUndo" ${u.order.length<2||busy?'disabled':''}>Undo step</button><button class="btn ghost small" id="planReset" ${u.order.length<2||busy?'disabled':''}>Start over</button></div>`;
+  $$('.chip',box).forEach(b=>b.addEventListener('click',()=>{addUserStop(+b.dataset.i);const nx=$('#planCard .chip');(nx||$('#bruteBtn')).focus();}));
+  $('#planUndo').addEventListener('click',()=>{route.user.order.pop();updateRoute();defaultStatus();});
+  $('#planReset').addEventListener('click',()=>{resetUser();updateRoute();defaultStatus();});
+}
+function addUserStop(i){
+  const u=route.user,n=route.cities.length;
+  if(!route.started||route.anim||u.done||i<=0||u.order.includes(i)) return;
+  u.order.push(i);
+  if(u.order.length===n){
+    u.done=true;u.len=tourLen(u.order);route.planned=true;route.view='user';
+    $('#routeExplain').innerHTML='<strong>Your route is planned.</strong> How did you choose the order? Most people use a shortcut rule without thinking about it, like “go to the closest stop next.” That’s a heuristic. Now let the computer check every route to see if yours was the best.';
+    updateRoute();checkRouteDone();
+    setStatus(`Your route is done: ${fmtMin(toMin(u.len))}. Now see how the computer does. Press Check every route.`);
+    return;
+  }
+  updateRoute();
+  setStatus(`Added stop ${LETTERS[i-1]}. ${n-u.order.length} to go.`);
+}
+function hitPin(px,py){
+  const r=pinR();let best=-1,bd=Infinity;
+  route.cities.forEach((p,i)=>{const [x,y]=PX(p);const d=Math.min(Math.hypot(px-x,py-y),Math.hypot(px-x,py-(y-2*r)));if(d<bd){bd=d;best=i;}});
+  return bd<=r*1.6?best:-1;
+}
+mapC.addEventListener('click',e=>{
+  const rc=mapC.getBoundingClientRect();if(!geo.cell||route.anim) return;
+  if(!route.started){setStatus('Answer the quick check above, then press Start planning.');return;}
+  const px=(e.clientX-rc.left)/rc.width*geo.w,py=(e.clientY-rc.top)/rc.height*geo.h;
+  if(route.mode==='plan'){
+    const hit=hitPin(px,py);
+    if(route.user.done) setStatus('Your route is done. Use “Try a different order” to plan it again.');
+    else if(hit>0){ if(route.user.order.includes(hit)) setStatus(`You already visited stop ${LETTERS[hit-1]}.`); else addUserStop(hit);}
+    else if(hit===0) setStatus('That’s the warehouse. Your route starts and ends there automatically.');
+    else setStatus('Tap a red pin to add it to your route. To add or move stops, switch to Edit stops.');
+    return;
+  }
+  addCityAt(Math.round(px/geo.cell-0.5),Math.round((py-geo.top)/geo.cell-0.5));
+});
+function setMode(m){
+  route.mode=m;$$('.vt.mode').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));
+  $('#editBtns').hidden=m!=='edit';mapC.style.cursor=m==='edit'?'crosshair':'pointer';defaultStatus();
+}
+$$('.vt.mode').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+
+/* ---- editing stops ---- */
+function addCityAt(x,y,quiet){
+  if(route.anim) return false;
+  if(route.cities.length>=MAXC){if(!quiet) setStatus(`That’s the limit: the warehouse plus ${MAXC-1} stops.`);return false;}
+  x=Math.min(GC,Math.max(0,x));y=Math.min(GR,Math.max(0,y));
+  if(inLake(x,y)){if(!quiet) setStatus('That spot is in the lake. Pick a street corner.');return false;}
+  if(route.cities.some(o=>o.x===x&&o.y===y)){if(!quiet) setStatus('There’s already a stop on that corner.');return false;}
+  route.cities.push({x,y});resetAll();updateRoute();if(!quiet) defaultStatus();return true;
+}
+function addRandom(quiet){
+  for(let t=0;t<300;t++){
+    const x=Math.floor(Math.random()*(GC+1)),y=Math.floor(Math.random()*(GR+1));
+    if(inLake(x,y)) continue;
+    if(route.cities.some(o=>Math.abs(o.x-x)+Math.abs(o.y-y)<3)) continue;
+    if(addCityAt(x,y,true)){if(!quiet) defaultStatus();return true;}
+  }
+  return false;
+}
+$('#addCityBtn').addEventListener('click',()=>{if(!addRandom()) setStatus('Couldn’t find an open corner. Try clicking the map.');});
+$('#undoBtn').addEventListener('click',()=>{route.cities.pop();resetAll();updateRoute();defaultStatus();});
+$('#clearBtn').addEventListener('click',()=>{route.cities=[];resetAll();updateRoute();defaultStatus();});
+$('#layoutBtn').addEventListener('click',()=>{newLayout(6);});
+function newLayout(n){route.cities=[];resetAll();for(let i=0;i<n;i++) addRandom(true);updateRoute();defaultStatus();}
+
+/* ---- algorithms ---- */
+function permute(a,k,out){if(k===a.length){out.push(a.slice());return;}for(let i=k;i<a.length;i++){[a[k],a[i]]=[a[i],a[k]];permute(a,k+1,out);[a[k],a[i]]=[a[i],a[k]];}}
+function runBrute(){
+  const n=route.cities.length; if(n<3||!route.user.done) return;
+  stopDrive();
+  if(n>BRUTE_MAX){showRefuse(n);return;}
+  $('#refuse').hidden=true;
+  const t0=performance.now();
+  const rest=[];for(let i=1;i<n;i++) rest.push(i);
+  const perms=[];permute(rest,0,perms);
+  const tours=perms.filter(p=>p.length<2||p[0]<p[p.length-1]).map(p=>[0,...p]);
+  const lens=tours.map(tourLen);
+  let bi=0;lens.forEach((l,i)=>{if(l<lens[bi]) bi=i;});
+  route.bruteMs=performance.now()-t0;
+  const count=tours.length;
+  const duration=reduceMotion?300:(count<=30?count*160:4000);
+  route.best=null;route.anim={tours,lens,i:0,bestI:0};
+  setRouteControls(false);renderDirections();
+  $('#routeExplain').innerHTML='<strong>Checking every route.</strong> The thin gray line is the route being tested right now. The blue line is the fastest one found so far. We slowed this down so you can watch; the computer actually finished in '+fmtMs(route.bruteMs)+'.';
+  const start=performance.now();
+  const stepFn=now=>{
+    const a=route.anim;if(!a) return;
+    const frac=Math.min(1,(now-start)/duration);
+    const upto=Math.max(1,Math.ceil(frac*count));
+    for(let j=a.i;j<upto;j++) if(lens[j]<lens[a.bestI]) a.bestI=j;
+    a.i=upto;drawMap();
+    setStatus(`Checked ${upto.toLocaleString('en-US')} of ${count.toLocaleString('en-US')} routes. Fastest so far: ${fmtMin(toMin(lens[a.bestI]))}.`);
+    if(upto>=count){
+      route.best={order:tours[bi],len:lens[bi],count};
+      route.anim=null;route.ranBrute=true;route.view='best';setRouteControls(true);
+      drawMap();updateCompare();checkRouteDone();
+      setStatus(`Done. Checked all ${count.toLocaleString('en-US')} routes. The fastest takes ${fmtMin(toMin(lens[bi]))}. ${nextHint()}`);
+      return;
+    }
+    route.raf=requestAnimationFrame(stepFn);
+  };
+  route.raf=requestAnimationFrame(stepFn);
+}
+function showRefuse(n){
+  const routes=fact(n-1)/2;let rows='';
+  [10,15,20,25,30].forEach(c=>{const r=fact(c-1)/2;rows+=`<tr><td>${c}</td><td>${humanNum(r)}</td><td>${fmtTime(r/RATE)}</td></tr>`;});
+  const box=$('#refuse');
+  box.innerHTML=`<p><strong>Not running this one.</strong> ${n} places have ${routes.toLocaleString('en-US')} possible routes. Our watch-along checker shows about ${DEMO_RATE} routes per second, so it would need ${fmtTime(routes/DEMO_RATE)}.</p>
+  <p>A real computer checks about 1 billion routes per second, so ${n} places is still doable for it. But every new stop multiplies the work. Look how fast it grows:</p>
+  <div class="table-scroll"><table><thead><tr><th>Places</th><th>Possible routes</th><th>Time at 1 billion routes/sec</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p style="margin:0">Switch to Edit stops and remove stops until you have ${BRUTE_MAX} places or fewer to watch every route get checked, or try the heuristic.</p>`;
+  box.hidden=false;
+  $('#routeExplain').innerHTML='<strong>Factorial growth.</strong> Adding a stop doesn’t add a few routes. It multiplies the total by about the number of places. That’s what makes checking every route unreasonable.';
+}
+function runNN(){
+  const n=route.cities.length; if(n<3||!route.user.done) return;
+  stopDrive();
+  const t0=performance.now();
+  const visited=new Array(n).fill(false);visited[0]=true;
+  const order=[0];let cur=0,steps=0;
+  for(let s=1;s<n;s++){
+    let best=-1,bd=Infinity;
+    for(let j=0;j<n;j++){if(!visited[j]){steps++;const d=mdist(route.cities[cur],route.cities[j]);if(d<bd){bd=d;best=j;}}}
+    visited[best]=true;order.push(best);cur=best;
+  }
+  route.nnMs=performance.now()-t0;
+  route.nn={order,len:tourLen(order),steps};
+  route.ranNN=true;route.view='nn';
+  $('#routeExplain').innerHTML='<strong>Nearest neighbor.</strong> From the warehouse, the truck always drives to the closest stop it hasn’t visited yet, then heads home. It never looks back to check whether a different order would be faster. Quick, but not guaranteed to be the best.';
+  drawMap();updateCompare();checkRouteDone();
+  setStatus(`Heuristic done: ${fmtMin(toMin(route.nn.len))} after comparing ${steps} distances. ${nextHint()}`);
+}
+
+/* ---- results + directions ---- */
+function updateCompare(){
+  const box=$('#compare'),u=route.user.done?route.user:null,b=route.best,h=route.nn;
+  if(!u&&!b&&!h){box.innerHTML='<p class="muted">Plan your route to see results here.</p>';renderDirections();return;}
+  let html='';
+  if(u) html+=`<div class="cmp-row"><i class="sw user" aria-hidden="true"></i><div><strong>Your route</strong><br><span class="cmp-time user-time">${fmtMin(toMin(u.len))}</span> (${u.len.toFixed(2)} mi)<br>${orderText(u.order)}</div></div>`;
+  if(b) html+=`<div class="cmp-row"><i class="sw" aria-hidden="true"></i><div><strong>Check every route</strong><br><span class="cmp-time">${fmtMin(toMin(b.len))}</span> (${b.len.toFixed(2)} mi)<br>Work: checked ${b.count.toLocaleString('en-US')} full routes<br>Computer time: ${fmtMs(route.bruteMs)}</div></div>`;
+  if(h) html+=`<div class="cmp-row"><i class="sw dash" aria-hidden="true"></i><div><strong>Nearest neighbor heuristic</strong><br><span class="cmp-time">${fmtMin(toMin(h.len))}</span> (${h.len.toFixed(2)} mi)<br>Work: compared ${h.steps} distances<br>Computer time: ${fmtMs(route.nnMs)}</div></div>`;
+  const notes=[];
+  if(u&&b){
+    const extra=toMin(u.len)-toMin(b.len);
+    notes.push(u.len-b.len<1e-9?'<strong>You found a best route!</strong> No order is faster than yours.'
+      :`Your route takes <strong>about ${fmtMin(extra)} longer</strong> than the best one. ${(u.len-b.len)/b.len<0.1?'That’s close for planning it by eye.':'Look at the blue line. Where did it save time compared with yours?'}`);
+  }
+  if(u&&h&&sameTour(u.order,h.order)) notes.push('Your route is <strong>exactly what nearest neighbor picks</strong>. You used a heuristic without even knowing it.');
+  if(b&&h){
+    const diff=(h.len-b.len)/b.len*100,extra=toMin(h.len)-toMin(b.len);
+    notes.push(diff<0.05?'The heuristic matched the best route this time. It got lucky. It isn’t guaranteed to, so try a new layout.'
+      :`The heuristic’s route takes <strong>about ${fmtMin(extra)} longer</strong> (${diff.toFixed(1)}% more driving), but it only compared ${h.steps} distances instead of checking ${b.count.toLocaleString('en-US')} full routes. Good enough, much faster.`);
+  } else if(h&&route.cities.length>BRUTE_MAX){
+    notes.push(`With ${route.cities.length} places, the heuristic still finishes instantly. Checking every route would mean ${humanNum(fact(route.cities.length-1)/2)} routes.`);
+  }
+  if(notes.length) html+=`<div class="cmp-sum">${notes.map(t=>`<p>${t}</p>`).join('')}</div>`;
+  box.innerHTML=html;renderDirections();
+}
+const VIEWS={user:'Your route',best:'Best route',nn:'Heuristic route'};
+function viewRoute(v){return v==='user'?(route.user.done?route.user:null):v==='best'?route.best:v==='nn'?route.nn:null;}
+function renderDirections(){
+  const box=$('#directions');
+  if(route.anim){box.innerHTML='';return;}
+  const avail=['user','best','nn'].filter(v=>viewRoute(v));
+  if(!avail.length){box.innerHTML='';return;}
+  if(!avail.includes(route.view)) route.view=avail[0];
+  const which=route.view,sel=viewRoute(which);
+  const order=sel.order,n=order.length,totMin=toMin(sel.len);
+  let legs='';
+  for(let i=0;i<n;i++){
+    const to=order[(i+1)%n],mi=mdist(route.cities[order[i]],route.cities[to]);
+    const dest=to===0?'Return to the warehouse':`Drive to stop ${LETTERS[to-1]}`;
+    const badge=to===0?'<span class="dbadge w">W</span>':`<span class="dbadge">${LETTERS[to-1]}</span>`;
+    legs+=`<li>${badge}<span class="dleg">${dest}<small>${mi.toFixed(2)} mi</small></span><span class="dmin">${fmtMin(toMin(mi))}</span></li>`;
+  }
+  const toggle=avail.length>1?`<div class="view-toggle" role="group" aria-label="Show directions for">${avail.map(v=>`<button class="vt dv" data-view="${v}" aria-pressed="${v===which}">${VIEWS[v]}</button>`).join('')}</div>`:'';
+  box.innerHTML=`<div class="dir-card">${toggle}
+    <p class="dir-title">Directions: ${VIEWS[which].toLowerCase()}</p>
+    <div class="eta"><span class="eta-time${which==='user'?' user-time':''}">${fmtMin(totMin)}</span> <span>(${sel.len.toFixed(2)} mi)</span></div>
+    <p class="muted">Leaves the warehouse at 9:00 AM. Back by ${fmtClock(START_MIN+totMin)}. Speed: ${MPH} mph city streets.</p>
+    <ol class="dirs"><li><span class="dbadge w">W</span><span class="dleg">Start at the warehouse</span><span class="dmin"></span></li>${legs}</ol>
+    <div class="btn-row"><button class="btn primary small" id="driveBtn">${route.drive?'Stop preview':'Preview the drive'}</button></div></div>`;
+  $$('.dv',box).forEach(b=>b.addEventListener('click',()=>{stopDrive();route.view=b.dataset.view;renderDirections();drawMap();const nb=$(`.dv[data-view="${route.view}"]`);if(nb) nb.focus();}));
+  $('#driveBtn').addEventListener('click',()=>{if(route.drive){stopDrive();renderDirections();}else previewDrive(sel);});
+}
+function previewDrive(sel){
+  const pts=tourPts(sel.order);const cum=[0];
+  for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.abs(pts[i].x-pts[i-1].x)+Math.abs(pts[i].y-pts[i-1].y));
+  const total=cum[cum.length-1],totMin=toMin(sel.len);
+  if(!total) return;
+  const duration=reduceMotion?600:Math.min(9000,Math.max(4000,total*90));
+  route.drive={pos:pts[0]};$('#driveBtn').textContent='Stop preview';
+  const start=performance.now();
+  const step=now=>{
+    if(!route.drive) return;
+    const frac=Math.min(1,(now-start)/duration),d=frac*total;
+    let k=1;while(k<cum.length-1&&cum[k]<d) k++;
+    const seg=cum[k]-cum[k-1]||1,t=(d-cum[k-1])/seg;
+    route.drive.pos={x:pts[k-1].x+(pts[k].x-pts[k-1].x)*t,y:pts[k-1].y+(pts[k].y-pts[k-1].y)*t};
+    drawMap();
+    setStatus(`Truck on the road: ${Math.round(frac*totMin)} of ${Math.round(totMin)} minutes.`);
+    if(frac>=1){route.drive=null;drawMap();setStatus(`Back at the warehouse at ${fmtClock(START_MIN+totMin)}.`);renderDirections();return;}
+    route.driveRaf=requestAnimationFrame(step);
+  };
+  route.driveRaf=requestAnimationFrame(step);
+}
+function checkRouteDone(){
+  const done=route.planned&&route.ranBrute&&route.ranNN;
+  if(done&&!progress.route) progress.route=true;
+  $('#routeComplete').hidden=!progress.route;
+  updateHome();
+}
+$('#bruteBtn').addEventListener('click',runBrute);
+$('#nnBtn').addEventListener('click',runNN);
+
+/* ---------- init ---------- */
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(currentScreen==='lock') drawLockChart();if(currentScreen==='route') resizeMap();},120);});
+updateLock();
+newLayout(6);
+show('home');
+})();
+</script>
+</body>
+</html>
